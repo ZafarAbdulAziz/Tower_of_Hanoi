@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tower of Hanoi</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161a23;
+    --surface2: #1e2330;
+    --border: #2a3040;
+    --accent: #e8a020;
+    --accent2: #3ecfcf;
+    --text: #dde4f0;
+    --muted: #6a7490;
+    --danger: #e05050;
+    --success: #3ecf88;
+    --peg-w: 8px;
+    --base-h: 18px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem 3rem;
+    overflow-x: hidden;
+  }
+
+  /* subtle grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app { position: relative; z-index: 1; width: 100%; max-width: 900px; }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+  }
+  .logo {
+    font-size: 1.8rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(232,160,32,.3);
+  }
+  .logo span { color: var(--text); }
+
+  /* ── Stats bar ── */
+  .stats {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 70px;
+  }
+  .stat-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: .65rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .stat-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.5rem;
+    color: var(--accent2);
+    line-height: 1.1;
+    transition: color .3s;
+  }
+  .stat-value.warn { color: var(--accent); }
+  .stat-value.good { color: var(--success); }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .controls label {
+    font-size: .85rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  select, button {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: .95rem;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  select {
+    padding: .4rem .6rem;
+  }
+  select:focus { outline: none; border-color: var(--accent2); }
+  button {
+    padding: .45rem 1.1rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  button:hover { background: var(--surface2); border-color: var(--accent2); }
+  button:active { transform: scale(.97); }
+  .btn-accent {
+    background: var(--accent);
+    color: #0d0f14;
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .btn-accent:hover { background: #f0b030; border-color: #f0b030; background: var(--surface2); color: var(--accent); }
+  .btn-solve {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+  .btn-solve:hover { background: rgba(62,207,207,.1); }
+  .btn-solve:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ── Message bar ── */
+  #message {
+    min-height: 2rem;
+    margin-bottom: 1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: .85rem;
+    letter-spacing: 1px;
+    transition: color .3s;
+    color: var(--muted);
+  }
+  #message.info  { color: var(--accent2); }
+  #message.error { color: var(--danger); }
+  #message.win   { color: var(--success); font-size: 1rem; }
+
+  /* ── Board ── */
+  #board {
+    display: flex;
+    gap: 0;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 1.5rem 1rem 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    position: relative;
+    user-select: none;
+  }
+
+  .peg-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    padding: 0 12px 0;
+    position: relative;
+    transition: background .15s;
+    border-radius: 6px;
+  }
+  .peg-col:hover .peg-label { color: var(--accent); }
+  .peg-col.selected { background: rgba(232,160,32,.07); }
+  .peg-col.selected .peg-shaft { background: var(--accent); box-shadow: 0 0 12px rgba(232,160,32,.4); }
+
+  .disc-stack {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    width: 100%;
+    min-height: 20px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .disc {
+    height: 22px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: .7rem;
+    color: rgba(0,0,0,.7);
+    font-weight: bold;
+    margin: 2px 0;
+    transition: transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .2s;
+    position: relative;
+    cursor: grab;
+  }
+  .disc:hover { transform: scaleY(1.12); }
+  .disc.top-disc { transform: translateY(-4px); }
+  .disc.top-disc:hover { transform: translateY(-4px) scaleY(1.12); }
+  .disc.lifting {
+    transform: translateY(-20px) scale(1.05);
+    box-shadow: 0 8px 30px rgba(0,0,0,.5);
+    z-index: 10;
+  }
+
+  .peg-shaft {
+    width: var(--peg-w);
+    background: var(--border);
+    border-radius: 4px 4px 0 0;
+    position: absolute;
+    bottom: 0;
+    transition: background .2s;
+    z-index: 1;
+  }
+
+  .peg-base-row {
+    display: flex;
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--border);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+  }
+  .peg-base-cell {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: .5rem;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .peg-base-cell:last-child { border-right: none; }
+  .peg-base-cell:hover { background: var(--surface2); }
+  .peg-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: bold;
+    color: var(--muted);
+    letter-spacing: 3px;
+    transition: color .2s;
+  }
+  .peg-base-cell.selected .peg-label { color: var(--accent); }
+
+  /* ── Disc color palette — 8 discs ── */
+  .d1 { background: linear-gradient(180deg,#e05050,#b83030); }
+  .d2 { background: linear-gradient(180deg,#e07830,#b85010); }
+  .d3 { background: linear-gradient(180deg,#e0c020,#b89000); }
+  .d4 { background: linear-gradient(180deg,#50c050,#208020); }
+  .d5 { background: linear-gradient(180deg,#30c0c0,#108080); }
+  .d6 { background: linear-gradient(180deg,#3080e0,#1050a0); }
+  .d7 { background: linear-gradient(180deg,#9050e0,#6020b0); }
+  .d8 { background: linear-gradient(180deg,#e050a0,#a02070); }
+
+  /* ── Win overlay ── */
+  #win-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  #win-overlay.show { display: flex; }
+  .win-box {
+    background: var(--surface);
+    border: 1px solid var(--success);
+    border-radius: 12px;
+    padding: 2.5rem 3rem;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(62,207,136,.15);
+  }
+  .win-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--success);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: .5rem;
+  }
+  .win-sub {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--muted);
+    font-size: .9rem;
+    margin-bottom: 1.5rem;
+  }
+  .win-stats {
+    display: flex;
+    gap: 2rem;
+    justify-content: center;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Auto-solve log ── */
+  #solve-log {
+    margin-top: 1.5rem;
+    max-height: 120px;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .75rem 1rem;
+    display: none;
+  }
+  #solve-log.show { display: block; }
+  .log-entry {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  .log-entry.latest { color: var(--accent2); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="logo">Tower <span>of</span> Hanoi</div>
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Moves</span>
+        <span class="stat-value" id="stat-moves">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Optimal</span>
+        <span class="stat-value" id="stat-optimal">7</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Discs</span>
+        <span class="stat-value" id="stat-discs">3</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <label for="disc-select">Discs</label>
+    <select id="disc-select">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3" selected>3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+      <option value="6">6</option>
+      <option value="7">7</option>
+      <option value="8">8</option>
+    </select>
+    <button class="btn-accent" onclick="resetGame()">↺ Reset</button>
+    <button class="btn-solve" id="btn-solve" onclick="startAutoSolve()">▶ Auto-Solve</button>
+    <button onclick="undoMove()" id="btn-undo">↩ Undo</button>
+  </div>
+
+  <div id="message" class="info">► Click a peg to select it, then click another to move the top disc.</div>
+
+  <div id="board">
+    <div class="peg-col" id="peg-0" onclick="handlePegClick(0)">
+      <div class="disc-stack" id="stack-0"></div>
+      <div class="peg-shaft" id="shaft-0"></div>
+    </div>
+    <div class="peg-col" id="peg-1" onclick="handlePegClick(1)">
+      <div class="disc-stack" id="stack-1"></div>
+      <div class="peg-shaft" id="shaft-1"></div>
+    </div>
+    <div class="peg-col" id="peg-2" onclick="handlePegClick(2)">
+      <div class="disc-stack" id="stack-2"></div>
+      <div class="peg-shaft" id="shaft-2"></div>
+    </div>
+  </div>
+
+  <div class="peg-base-row">
+    <div class="peg-base-cell" id="base-0" onclick="handlePegClick(0)">
+      <span class="peg-label">A</span>
+    </div>
+    <div class="peg-base-cell" id="base-1" onclick="handlePegClick(1)">
+      <span class="peg-label">B</span>
+    </div>
+    <div class="peg-base-cell" id="base-2" onclick="handlePegClick(2)">
+      <span class="peg-label">C</span>
+    </div>
+  </div>
+
+  <div id="solve-log"></div>
+
+</div>
+
+<!-- Win overlay -->
+<div id="win-overlay">
+  <div class="win-box">
+    <div class="win-title">✓ Solved!</div>
+    <div class="win-sub" id="win-sub">You did it!</div>
+    <div class="win-stats">
+      <div class="stat">
+        <span class="stat-label">Your moves</span>
+        <span class="stat-value good" id="win-moves">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Optimal</span>
+        <span class="stat-value" id="win-optimal">0</span>
+      </div>
+    </div>
+    <button class="btn-accent" onclick="closeWin(); resetGame();" style="margin-right:.5rem">↺ Play Again</button>
+    <button onclick="closeWin()">Close</button>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let pegs = [[], [], []];
+let numDiscs = 3;
+let moveCount = 0;
+let selected = -1;
+let history = [];   // for undo: array of [from, to]
+let solving = false;
+let solveTimer = null;
+
+// ── Init ───────────────────────────────────────────────────────────────────
+function optimal() { return (1 << numDiscs) - 1; }
+
+function resetGame() {
+  if (solveTimer) { clearTimeout(solveTimer); solveTimer = null; }
+  solving = false;
+  numDiscs = parseInt(document.getElementById('disc-select').value);
+  pegs = [[], [], []];
+  moveCount = 0;
+  history = [];
+  selected = -1;
+  for (let d = numDiscs; d >= 1; d--) pegs[0].push(d);
+  updateStats();
+  clearSelection();
+  renderBoard();
+  setMsg('► Click a peg to select it, then click another to move the top disc.', 'info');
+  document.getElementById('btn-solve').disabled = false;
+  document.getElementById('solve-log').classList.remove('show');
+  document.getElementById('solve-log').innerHTML = '';
+}
+
+// ── Rendering ──────────────────────────────────────────────────────────────
+function discWidth(size) {
+  const max = numDiscs;
+  const minPct = 18, maxPct = 88;
+  return minPct + ((size - 1) / (max - 1 || 1)) * (maxPct - minPct);
+}
+
+function renderBoard() {
+  // Calculate peg shaft height based on numDiscs
+  const shaftH = numDiscs * 26 + 20;
+  for (let p = 0; p < 3; p++) {
+    const stack = pegs[p];
+    const el = document.getElementById('stack-' + p);
+    const shaft = document.getElementById('shaft-' + p);
+    shaft.style.height = shaftH + 'px';
+    el.style.minHeight = shaftH + 'px';
+    el.innerHTML = '';
+    stack.forEach((disc, idx) => {
+      const d = document.createElement('div');
+      d.className = 'disc d' + disc;
+      d.style.width = discWidth(disc) + '%';
+      if (idx === stack.length - 1) d.classList.add('top-disc');
+      d.title = 'Disc ' + disc;
+      el.appendChild(d);
+    });
+  }
+}
+
+function updateStats() {
+  document.getElementById('stat-moves').textContent = moveCount;
+  document.getElementById('stat-optimal').textContent = optimal();
+  document.getElementById('stat-discs').textContent = numDiscs;
+  const mv = document.getElementById('stat-moves');
+  mv.className = 'stat-value';
+  if (moveCount > optimal() * 1.5) mv.classList.add('warn');
+}
+
+// ── Interaction ────────────────────────────────────────────────────────────
+function clearSelection() {
+  selected = -1;
+  for (let p = 0; p < 3; p++) {
+    document.getElementById('peg-' + p).classList.remove('selected');
+    document.getElementById('base-' + p).classList.remove('selected');
+  }
+}
+
+function handlePegClick(p) {
+  if (solving) return;
+
+  if (selected === -1) {
+    // First click — select source
+    if (pegs[p].length === 0) {
+      setMsg('⚠ Peg ' + 'ABC'[p] + ' is empty — pick a peg with discs.', 'error');
+      return;
+    }
+    selected = p;
+    document.getElementById('peg-' + p).classList.add('selected');
+    document.getElementById('base-' + p).classList.add('selected');
+    // visually lift top disc
+    const stackEl = document.getElementById('stack-' + p);
+    const topDisc = stackEl.lastElementChild;
+    if (topDisc) topDisc.classList.add('lifting');
+    setMsg('→ Now click destination peg (B or C).', 'info');
+  } else if (selected === p) {
+    // Deselect
+    const stackEl = document.getElementById('stack-' + p);
+    const topDisc = stackEl.lastElementChild;
+    if (topDisc) topDisc.classList.remove('lifting');
+    clearSelection();
+    setMsg('► Click a peg to select it, then click another to move the top disc.', 'info');
+  } else {
+    // Second click — attempt move
+    const from = selected;
+    clearSelection();
+    tryMove(from, p);
+  }
+}
+
+function tryMove(from, to) {
+  if (pegs[from].length === 0) {
+    setMsg('⚠ Source peg is empty.', 'error'); return;
+  }
+  const top = pegs[from][pegs[from].length - 1];
+  if (pegs[to].length > 0 && pegs[to][pegs[to].length - 1] < top) {
+    setMsg('✕ Cannot place disc ' + top + ' on a smaller disc!', 'error');
+    renderBoard(); return;
+  }
+  history.push([from, to]);
+  pegs[to].push(pegs[from].pop());
+  moveCount++;
+  updateStats();
+  renderBoard();
+  checkWin();
+  if (!solving) setMsg('Moved disc from ' + 'ABC'[from] + ' → ' + 'ABC'[to] + '  (move #' + moveCount + ')', 'info');
+}
+
+function undoMove() {
+  if (solving || history.length === 0) return;
+  const [from, to] = history.pop();
+  pegs[from].push(pegs[to].pop());
+  moveCount = Math.max(0, moveCount - 1);
+  updateStats();
+  renderBoard();
+  setMsg('↩ Undone. Move #' + moveCount, 'info');
+}
+
+// ── Win check ─────────────────────────────────────────────────────────────
+function checkWin() {
+  if (pegs[1].length === numDiscs || pegs[2].length === numDiscs) {
+    setTimeout(showWin, 300);
+  }
+}
+
+function showWin() {
+  const opt = optimal();
+  document.getElementById('win-moves').textContent = moveCount;
+  document.getElementById('win-optimal').textContent = opt;
+  const diff = moveCount - opt;
+  let sub;
+  if (diff === 0) sub = '🏆 Perfect — optimal solution!';
+  else if (diff <= 2) sub = 'Almost perfect — just ' + diff + ' extra move' + (diff > 1 ? 's' : '') + '.';
+  else sub = moveCount + ' moves vs optimal ' + opt + '.';
+  document.getElementById('win-sub').textContent = sub;
+  document.getElementById('win-overlay').classList.add('show');
+}
+
+function closeWin() {
+  document.getElementById('win-overlay').classList.remove('show');
+}
+
+// ── Auto-Solve ─────────────────────────────────────────────────────────────
+function startAutoSolve() {
+  if (solving) return;
+  resetGame();
+  solving = true;
+  document.getElementById('btn-solve').disabled = true;
+  const log = document.getElementById('solve-log');
+  log.innerHTML = '';
+  log.classList.add('show');
+  setMsg('▶ Auto-solving...', 'info');
+
+  const moves = [];
+  function hanoi(n, from, to, aux) {
+    if (n === 0) return;
+    hanoi(n - 1, from, aux, to);
+    moves.push([from, to]);
+    hanoi(n - 1, aux, to, from);
+  }
+  hanoi(numDiscs, 0, 2, 1);
+
+  let step = 0;
+  function nextStep() {
+    if (step >= moves.length) { solving = false; return; }
+    const [f, t] = moves[step++];
+    tryMove(f, t);
+    // log entry
+    const entry = document.createElement('div');
+    entry.className = 'log-entry latest';
+    entry.textContent = `#${String(step).padStart(2,'0')}  Disc ${pegs[t][pegs[t].length-1]}  :  ${'ABC'[f]} ──▶ ${'ABC'[t]}`;
+    // de-highlight previous
+    log.querySelectorAll('.latest').forEach(e => e.classList.remove('latest'));
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+    if (step < moves.length) {
+      solveTimer = setTimeout(nextStep, 420);
+    } else {
+      solving = false;
+    }
+  }
+  solveTimer = setTimeout(nextStep, 300);
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function setMsg(text, type) {
+  const el = document.getElementById('message');
+  el.textContent = text;
+  el.className = type || '';
+}
+
+// ── Disc count change ──────────────────────────────────────────────────────
+document.getElementById('disc-select').addEventListener('change', resetGame);
+
+// ── Keyboard ───────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') resetGame();
+  if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undoMove(); }
+  if (e.key === '1') handlePegClick(0);
+  if (e.key === '2') handlePegClick(1);
+  if (e.key === '3') handlePegClick(2);
+});
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+resetGame();
+</script>
+</body>
+</html>
